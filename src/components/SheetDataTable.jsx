@@ -281,7 +281,7 @@ export default function SheetDataTable({
                 <tr>
                   <th>
                     <button type="button" className="sort-btn" onClick={() => handleSort('row')}>
-                      Row{renderSortArrow('row')}
+                      #{renderSortArrow('row')}
                     </button>
                   </th>
                   <th className="th-left">
@@ -317,7 +317,8 @@ export default function SheetDataTable({
                 </tr>
               </thead>
               <tbody id="data-tbody">
-                {pagedRows.map((item) => {
+                {pagedRows.map((item, index) => {
+                  const serialNumber = (currentPage - 1) * PAGE_SIZE + index + 1;
                   const rowEmail = String(item.recruiterEmail || '');
                   const isSafeEmail = EMAIL_REGEX.test(rowEmail);
                   const isSafeLinkedIn =
@@ -330,7 +331,7 @@ export default function SheetDataTable({
                   return (
                     <tr key={String(item.row) + '-' + rowEmail}>
                       <td className="col-row">
-                        <span className="row-badge">#{String(item.row || '')}</span>
+                        <span className="row-badge">{serialNumber}</span>
                       </td>
                       <td className="col-recruiter">
                         <div className="recruiter-top">

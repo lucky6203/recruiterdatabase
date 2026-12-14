@@ -1291,3 +1291,14 @@ test('.gitignore excludes .env secrets from version control', () => {
   assert.match(gitignore, /^\.env$/m);
   assert.match(gitignore, /^dist\/$/m);
 });
+
+test('SheetDataTable.jsx displays sequential 1,2,3 numbers newest-first instead of sheet row numbers', () => {
+  const tableSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'components', 'SheetDataTable.jsx'),
+    'utf8'
+  );
+  assert.match(tableSrc, /useState\(\{\s*key:\s*'row',\s*dir:\s*'desc'\s*\}\)/);
+  assert.match(tableSrc, /const serialNumber = \(currentPage - 1\) \* PAGE_SIZE \+ index \+ 1;/);
+  assert.match(tableSrc, /<span className="row-badge">\{serialNumber\}<\/span>/);
+  assert.equal(tableSrc.includes('#{String(item.row'), false);
+});
