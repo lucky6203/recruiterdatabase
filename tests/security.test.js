@@ -936,6 +936,51 @@ test('Vercel serverless API functions and vercel.json work securely', async () =
   }
 });
 
+test('vite.config.js: localApiPlugin handles /api routes without external proxy ECONNREFUSED', async () => {
+  const viteConfigSrc = fs.readFileSync(path.join(ROOT, 'vite.config.js'), 'utf8');
+  assert.equal(/script\.google\.com/i.test(viteConfigSrc), false);
+  assert.equal(/AKfycb[A-Za-z0-9_-]*/.test(viteConfigSrc), false);
+
+  const viteConfigModule = await import('../vite.config.js');
+  const config = viteConfigModule.default;
+  const plugin = config.plugins.find((p) => p && p.name === 'local-api-proxy');
+  assert.ok(plugin, 'local-api-proxy plugin must exist');
+
+  let middleware = null;
+  plugin.configureServer({
+    middlewares: {
+      use: (fn) => {
+        middleware = fn;
+      }
+    }
+  });
+  assert.equal(typeof middleware, 'function');
+
+  // Non-API paths call next()
+  let nextCalled = false;
+  await middleware({ method: 'GET', url: '/src/App.jsx' }, {}, () => {
+    nextCalled = true;
+  });
+  assert.equal(nextCalled, true);
+
+  // /api/health returns 200 JSON directly
+  const healthRes = await invokeHandler(
+    (req, res) => middleware(req, res, () => {}),
+    { method: 'GET', url: '/api/health' }
+  );
+  assert.equal(healthRes.status, 200);
+  const parsed = JSON.parse(healthRes.text);
+  assert.equal(parsed.status, 'ok');
+  assert.equal(typeof parsed.configured, 'boolean');
+
+  // Unknown /api route returns 404 JSON
+  const notFoundRes = await invokeHandler(
+    (req, res) => middleware(req, res, () => {}),
+    { method: 'GET', url: '/api/unknown' }
+  );
+  assert.equal(notFoundRes.status, 404);
+});
+
 test('.gitignore excludes .env secrets from version control', () => {
   const gitignore = fs.readFileSync(GITIGNORE_PATH, 'utf8');
   assert.match(gitignore, /^\.env$/m);
