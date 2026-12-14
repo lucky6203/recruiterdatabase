@@ -5,6 +5,8 @@ const defaultHeaders = [
   'Name',
   'Role',
   'Company',
+  'Location',
+  'Marketing Person',
   'Status',
   'LinkedIn URL',
   'Notes'
@@ -37,6 +39,8 @@ const HEADER_ALIASES = Object.assign(Object.create(null), {
   company: ['companyname', 'organization', 'org'],
   role: ['position', 'jobrole', 'designation', 'title'],
   name: ['recruitername', 'fullname'],
+  location: ['city', 'recruiterlocation', 'office'],
+  marketingperson: ['marketingpersonname', 'marketing', 'marketer', 'assignedto'],
   status: ['outreachstatus', 'stage'],
   linkedinurl: ['linkedin', 'profileurl'],
   notes: ['note', 'comment', 'comments']
@@ -209,6 +213,12 @@ function validateAndNormalizePayload(data, normalizedData) {
     throw new ValidationError('Name, Role, and Company are required.');
   }
 
+  const location = sanitizeText(resolveRawValue('Location', data, normalizedData), MAX_FIELD_LENGTH);
+  const marketingPerson = sanitizeText(
+    resolveRawValue('Marketing Person', data, normalizedData),
+    MAX_FIELD_LENGTH
+  );
+
   const rawStatus = sanitizeText(resolveRawValue('Status', data, normalizedData), 30);
   const status = rawStatus ? (ALLOWED_STATUSES[rawStatus] ? rawStatus : '') : 'New';
   if (!status) {
@@ -223,6 +233,8 @@ function validateAndNormalizePayload(data, normalizedData) {
     name: name,
     role: role,
     company: company,
+    location: location,
+    marketingperson: marketingPerson,
     status: status,
     linkedinurl: linkedinUrl,
     notes: notes
@@ -333,6 +345,12 @@ function buildRowCells(headers, rawData, normalizedData, validated, existingDate
     if (normHeader === 'company' || normHeader === 'companyname' || normHeader === 'organization' || normHeader === 'org') {
       return validated.company;
     }
+    if (normHeader === 'location' || normHeader === 'city' || normHeader === 'recruiterlocation' || normHeader === 'office') {
+      return validated.location;
+    }
+    if (normHeader === 'marketingperson' || normHeader === 'marketingpersonname' || normHeader === 'marketing' || normHeader === 'marketer' || normHeader === 'assignedto') {
+      return validated.marketingperson;
+    }
     if (normHeader === 'status' || normHeader === 'outreachstatus' || normHeader === 'stage') {
       return validated.status;
     }
@@ -411,6 +429,8 @@ function doGet(e) {
         name: '',
         role: '',
         company: '',
+        location: '',
+        marketingPerson: '',
         status: 'New',
         linkedinUrl: '',
         notes: ''
@@ -429,6 +449,10 @@ function doGet(e) {
           entry.role = cellText;
         } else if (normHeader === 'company' || normHeader === 'companyname' || normHeader === 'organization' || normHeader === 'org') {
           entry.company = cellText;
+        } else if (normHeader === 'location' || normHeader === 'city' || normHeader === 'recruiterlocation' || normHeader === 'office') {
+          entry.location = cellText;
+        } else if (normHeader === 'marketingperson' || normHeader === 'marketingpersonname' || normHeader === 'marketing' || normHeader === 'marketer' || normHeader === 'assignedto') {
+          entry.marketingPerson = cellText;
         } else if (normHeader === 'status' || normHeader === 'outreachstatus' || normHeader === 'stage') {
           entry.status = cellText || 'New';
         } else if (normHeader === 'linkedinurl' || normHeader === 'linkedin' || normHeader === 'profileurl') {

@@ -181,12 +181,12 @@ export default function SheetDataTable({
       {hasLoaded && rows.length > 0 && (
         <div className="filter-bar" role="search" aria-label="Filter recruiters">
           <div className="filter-field">
-            <label htmlFor="filter-search">Search Name / Email</label>
+            <label htmlFor="filter-search">Search Directory</label>
             <input
               id="filter-search"
               type="search"
               maxLength={120}
-              placeholder="Name or email..."
+              placeholder="Name, email, location, marketing..."
               value={searchFilter}
               onChange={(e) => setSearchFilter(e.target.value)}
             />
@@ -296,6 +296,15 @@ export default function SheetDataTable({
                     </button>
                   </th>
                   <th>
+                    <button
+                      type="button"
+                      className="sort-btn"
+                      onClick={() => handleSort('marketingPerson')}
+                    >
+                      Marketing Person{renderSortArrow('marketingPerson')}
+                    </button>
+                  </th>
+                  <th>
                     <button type="button" className="sort-btn" onClick={() => handleSort('status')}>
                       Status{renderSortArrow('status')}
                     </button>
@@ -364,7 +373,19 @@ export default function SheetDataTable({
                         </span>
                       </td>
                       <td className="col-nowrap">
-                        <span className="company-tag">{String(item.company || '')}</span>
+                        <div className="company-stack">
+                          <span className="company-tag">{String(item.company || '')}</span>
+                          {item.location && (
+                            <span className="location-tag">{String(item.location)}</span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="col-nowrap">
+                        {item.marketingPerson ? (
+                          <span className="marketing-pill">{String(item.marketingPerson)}</span>
+                        ) : (
+                          <span className="muted-dash">-</span>
+                        )}
                       </td>
                       <td className="col-nowrap">
                         <span className={getStatusBadgeClass(rowStatus)}>{rowStatus}</span>

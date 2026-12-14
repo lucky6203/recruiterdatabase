@@ -147,6 +147,8 @@ test('appscript.js: valid FormData submission creates headers and appends saniti
     'Name',
     'Role',
     'Company',
+    'Location',
+    'Marketing Person',
     'Status',
     'LinkedIn URL',
     'Notes'
@@ -155,7 +157,9 @@ test('appscript.js: valid FormData submission creates headers and appends saniti
   assert.equal(rows[1][2], 'Priya Sharma');
   assert.equal(rows[1][3], 'Technical Recruiter');
   assert.equal(rows[1][4], 'Acme Corp');
-  assert.equal(rows[1][5], 'New');
+  assert.equal(rows[1][5], '');
+  assert.equal(rows[1][6], '');
+  assert.equal(rows[1][7], 'New');
 });
 
 test('appscript.js: valid JSON submission works', () => {
@@ -650,6 +654,10 @@ test('React source files expose zero Apps Script URLs and zero unsafe XSS sinks'
     assert.equal(/\b(karein|daalein|nahi|ho gaya|dabayein|seedha|par click)\b/i.test(content), false, `English-only UI expected in ${filePath}`);
   }
 
+  const formSource = fs.readFileSync(path.join(ROOT, 'src', 'components', 'RecruiterForm.jsx'), 'utf8');
+  assert.match(formSource, /id="recruiter-location"/);
+  assert.match(formSource, /id="recruiter-marketing-person"/);
+
   const tableSource = fs.readFileSync(path.join(ROOT, 'src', 'components', 'SheetDataTable.jsx'), 'utf8');
   assert.match(tableSource, /View Recruiter/);
   assert.match(tableSource, /id="filter-search"/);
@@ -700,7 +708,7 @@ test('appscript.js: duplicate check, status/URL validation, sheet upgrade, and r
   );
   assert.equal(badUrlRes.result, 'error');
 
-  // Create succeeds and auto-upgrades 5-column sheet to 8 columns
+  // Create succeeds and auto-upgrades 5-column sheet to 10 columns
   const createRes = JSON.parse(
     sandbox.doPost({
       parameter: {
@@ -708,6 +716,8 @@ test('appscript.js: duplicate check, status/URL validation, sheet upgrade, and r
         Name: 'New User',
         Role: 'Recruiter',
         Company: 'Co2',
+        Location: 'Bengaluru',
+        'Marketing Person': '=Amit',
         Status: 'Emailed',
         'LinkedIn URL': 'https://www.linkedin.com/in/newuser',
         Notes: '=1+1'
@@ -716,10 +726,17 @@ test('appscript.js: duplicate check, status/URL validation, sheet upgrade, and r
   );
   assert.equal(createRes.result, 'success');
   assert.equal(createRes.row, 3);
-  assert.equal(rows[0].length, 8);
-  assert.equal(rows[2][5], 'Emailed');
-  assert.equal(rows[2][6], 'https://www.linkedin.com/in/newuser');
-  assert.equal(rows[2][7], "'=1+1");
+  assert.equal(rows[0].length, 10);
+  assert.equal(rows[2][5], 'Bengaluru');
+  assert.equal(rows[2][6], "'=Amit");
+  assert.equal(rows[2][7], 'Emailed');
+  assert.equal(rows[2][8], 'https://www.linkedin.com/in/newuser');
+  assert.equal(rows[2][9], "'=1+1");
+
+  const listRes = JSON.parse(sandbox.doGet({ parameter: { action: 'list' } }));
+  assert.equal(listRes.result, 'success');
+  assert.equal(listRes.rows[0].location, 'Bengaluru');
+  assert.equal(listRes.rows[0].marketingPerson, "'=Amit");
 
   // Update and delete are disabled so database status/rows cannot be altered
   const updateRes = JSON.parse(
@@ -737,7 +754,7 @@ test('appscript.js: duplicate check, status/URL validation, sheet upgrade, and r
   );
   assert.equal(updateRes.result, 'error');
   assert.match(updateRes.error, /disabled/i);
-  assert.equal(rows[2][5], 'Emailed');
+  assert.equal(rows[2][7], 'Emailed');
 
   const deleteRes = JSON.parse(
     sandbox.doPost({
@@ -800,15 +817,23 @@ test('filterRecruiters, sortRecruiters, and computeDirectoryStats work securely'
   );
 
   const sample = [
-    { row: 2, recruiterEmail: 'a@acme.com', name: 'Alice', role: 'Technical Recruiter', company: 'Acme Corp', status: 'New', notes: '=cmd', date: '2026-12-10' },
-    { row: 3, recruiterEmail: 'b@beta.io', name: 'Bob', role: 'HR Manager', company: 'Beta Labs', status: 'Interview', notes: 'Great call, follow up', date: '2026-12-11' },
-    { row: 4, recruiterEmail: 'c@acme.com', name: 'Cara', role: 'Talent Lead', company: 'Acme Corp', status: 'Emailed', notes: '', date: '2026-12-11' }
+    { row: 2, recruiterEmail: 'a@acme.com', name: 'Alice', role: 'Technical Recruiter', company: 'Acme Corp', location: 'Pune', marketingPerson: 'Rohan', status: 'New', notes: '=cmd', date: '2026-12-10' },
+    { row: 3, recruiterEmail: 'b@beta.io', name: 'Bob', role: 'HR Manager', company: 'Beta Labs', location: 'Delhi', marketingPerson: 'Neha', status: 'Interview', notes: 'Great call, follow up', date: '2026-12-11' },
+    { row: 4, recruiterEmail: 'c@acme.com', name: 'Cara', role: 'Talent Lead', company: 'Acme Corp', location: 'Remote', marketingPerson: 'Rohan', status: 'Emailed', notes: '', date: '2026-12-11' }
   ];
 
   assert.equal(filterRecruiters(sample, {}).length, 3);
   assert.deepEqual(
     filterRecruiters(sample, { search: 'b@beta' }).map((r) => r.name),
     ['Bob']
+  );
+  assert.deepEqual(
+    filterRecruiters(sample, { search: 'neha' }).map((r) => r.name),
+    ['Bob']
+  );
+  assert.deepEqual(
+    filterRecruiters(sample, { search: 'pune' }).map((r) => r.name),
+    ['Alice']
   );
   assert.deepEqual(
     filterRecruiters(sample, { status: 'Interview' }).map((r) => r.name),

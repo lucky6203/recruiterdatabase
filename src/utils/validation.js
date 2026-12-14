@@ -15,6 +15,8 @@ export function validateRecruiterInput(values) {
   const name = String(values.name || '').trim();
   const role = String(values.role || '').trim();
   const company = String(values.company || '').trim();
+  const location = String(values.location || '').trim();
+  const marketingPerson = String(values.marketingPerson || '').trim();
   const status = String(values.status || 'New').trim();
   const linkedinUrl = String(values.linkedinUrl || '').trim();
   const notes = String(values.notes || '').trim();
@@ -30,6 +32,12 @@ export function validateRecruiterInput(values) {
   }
   if (!company || company.length > MAX_FIELD_LENGTH) {
     return 'Please enter a valid company name (max 120 characters).';
+  }
+  if (location.length > MAX_FIELD_LENGTH) {
+    return 'Location must be 120 characters or fewer.';
+  }
+  if (marketingPerson.length > MAX_FIELD_LENGTH) {
+    return 'Marketing person name must be 120 characters or fewer.';
   }
   if (!RECRUITER_STATUSES.includes(status)) {
     return 'Please select a valid outreach status.';
@@ -82,10 +90,16 @@ export function filterRecruiters(rows, filters) {
     const emailText = String((item && item.recruiterEmail) || '').toLowerCase();
     const roleText = String((item && item.role) || '').toLowerCase();
     const companyText = String((item && item.company) || '').toLowerCase();
+    const locationText = String((item && item.location) || '').toLowerCase();
+    const marketingText = String((item && item.marketingPerson) || '').toLowerCase();
     const statusText = String((item && item.status) || 'New').trim();
 
     const matchesSearch =
-      !searchQuery || nameText.includes(searchQuery) || emailText.includes(searchQuery);
+      !searchQuery ||
+      nameText.includes(searchQuery) ||
+      emailText.includes(searchQuery) ||
+      locationText.includes(searchQuery) ||
+      marketingText.includes(searchQuery);
     const matchesRole = !roleQuery || roleText.includes(roleQuery);
     const matchesCompany = !companyQuery || companyText.includes(companyQuery);
     const matchesStatus = !statusQuery || statusText === statusQuery;

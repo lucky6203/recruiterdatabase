@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   MAX_EMAIL_LENGTH,
   MAX_FIELD_LENGTH,
@@ -9,7 +9,6 @@ import {
 } from '../utils/validation';
 
 const API_SUBMIT_ENDPOINT = '/api/submit';
-const API_UPDATE_ENDPOINT = '/api/update';
 const REQUEST_TIMEOUT_MS = 15000;
 
 const INITIAL_VALUES = {
@@ -17,6 +16,8 @@ const INITIAL_VALUES = {
   name: '',
   role: '',
   company: '',
+  location: '',
+  marketingPerson: '',
   status: 'New',
   linkedinUrl: '',
   notes: '',
@@ -24,48 +25,18 @@ const INITIAL_VALUES = {
 };
 
 /**
- * Left-aligned recruiter entry and edit form backed by the secure proxy API.
+ * Left-aligned recruiter entry form backed by the secure proxy API.
  */
-export default function RecruiterForm({ editingRecruiter, onCancelEdit, onSubmitted }) {
+export default function RecruiterForm({ onSubmitted }) {
   const [values, setValues] = useState(INITIAL_VALUES);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [status, setStatus] = useState({ type: '', text: '' });
-
-  const isEditing = Boolean(editingRecruiter && editingRecruiter.row);
-
-  useEffect(() => {
-    if (editingRecruiter && editingRecruiter.row) {
-      setValues({
-        email: String(editingRecruiter.recruiterEmail || ''),
-        name: String(editingRecruiter.name || ''),
-        role: String(editingRecruiter.role || ''),
-        company: String(editingRecruiter.company || ''),
-        status: RECRUITER_STATUSES.includes(editingRecruiter.status)
-          ? editingRecruiter.status
-          : 'New',
-        linkedinUrl: String(editingRecruiter.linkedinUrl || ''),
-        notes: String(editingRecruiter.notes || ''),
-        honeypot: ''
-      });
-      setStatus({ type: '', text: '' });
-    } else {
-      setValues(INITIAL_VALUES);
-    }
-  }, [editingRecruiter]);
 
   function handleChange(field) {
     return (event) => {
       const nextValue = event.target.value;
       setValues((prev) => ({ ...prev, [field]: nextValue }));
     };
-  }
-
-  function handleCancel() {
-    setValues(INITIAL_VALUES);
-    setStatus({ type: '', text: '' });
-    if (typeof onCancelEdit === 'function') {
-      onCancelEdit();
-    }
   }
 
   async function handleSubmit(event) {
@@ -85,23 +56,20 @@ export default function RecruiterForm({ editingRecruiter, onCancelEdit, onSubmit
     const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
     try {
-      const endpoint = isEditing ? API_UPDATE_ENDPOINT : API_SUBMIT_ENDPOINT;
       const payload = new URLSearchParams({
         'Recruiter Email': values.email.trim(),
         Name: values.name.trim(),
         Role: values.role.trim(),
         Company: values.company.trim(),
+        Location: values.location.trim(),
+        'Marketing Person': values.marketingPerson.trim(),
         Status: values.status,
         'LinkedIn URL': values.linkedinUrl.trim(),
         Notes: values.notes.trim(),
         _honeypot: values.honeypot
       });
 
-      if (isEditing) {
-        payload.set('row', String(editingRecruiter.row));
-      }
-
-      const response = await fetch(endpoint, {
+      const response = await fetch(API_SUBMIT_ENDPOINT, {
         method: 'POST',
         body: payload,
         credentials: 'same-origin',
@@ -113,14 +81,9 @@ export default function RecruiterForm({ editingRecruiter, onCancelEdit, onSubmit
       if (response.ok && result && result.result === 'success') {
         setStatus({
           type: 'success',
-          text: isEditing
-            ? `Updated recruiter record (Row #${result.row}).`
-            : 'Add Recruiter Successful 🎉🎉🎊'
+          text: 'Add Recruiter Successful 🎉🎉🎊'
         });
         setValues(INITIAL_VALUES);
-        if (isEditing && typeof onCancelEdit === 'function') {
-          onCancelEdit();
-        }
         if (typeof onSubmitted === 'function') {
           onSubmitted();
         }
@@ -147,21 +110,14 @@ export default function RecruiterForm({ editingRecruiter, onCancelEdit, onSubmit
   return (
     <section className="card form-card" aria-labelledby="form-heading">
       <div className="card-header">
-        <span className="eyebrow">{isEditing ? `Editing Row #${editingRecruiter.row}` : 'New Entry'}</span>
-        <h1 id="form-heading">{isEditing ? 'Edit Recruiter' : 'Recruiter Details'}</h1>
+        <span className="eyebrow">New Entry</span>
+        <h1 id="form-heading">Recruiter Details</h1>
         <p className="subtitle">
-          {isEditing
-            ? 'Update the selected recruiter fields and save changes to Google Sheets.'
-            : 'Fill in the recruiter information below to store it directly in Google Sheets.'}
+          Fill in the recruiter information below to store it directly in Google Sheets.
         </p>
       </div>
 
-      <form
-        id="recruiter-form"
-        method="POST"
-        action={isEditing ? API_UPDATE_ENDPOINT : API_SUBMIT_ENDPOINT}
-        onSubmit={handleSubmit}
-      >
+      <form id="recruiter-form" method="POST" action={API_SUBMIT_ENDPOINT} onSubmit={handleSubmit}>
         <div className="field">
           <label htmlFor="recruiter-email">Recruiter Email</label>
           <input
@@ -240,6 +196,34 @@ export default function RecruiterForm({ editingRecruiter, onCancelEdit, onSubmit
           />
         </div>
 
+        <div className="field-row-even">
+          <div className="field">
+            <label htmlFor="recruiter-location">Location (Optional)</label>
+            <input
+              id="recruiter-location"
+              name="Location"
+              type="text"
+              maxLength={MAX_FIELD_LENGTH}
+              placeholder="e.g. Bengaluru, Remote"
+              value={values.location}
+              onChange={handleChange('location')}
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="recruiter-marketing-person">Marketing Person (Optional)</label>
+            <input
+              id="recruiter-marketing-person"
+              name="Marketing Person"
+              type="text"
+              maxLength={MAX_FIELD_LENGTH}
+              placeholder="e.g. Amit Verma"
+              value={values.marketingPerson}
+              onChange={handleChange('marketingPerson')}
+            />
+          </div>
+        </div>
+
         <div className="field">
           <label htmlFor="recruiter-linkedin">LinkedIn URL (Optional)</label>
           <input
@@ -281,19 +265,8 @@ export default function RecruiterForm({ editingRecruiter, onCancelEdit, onSubmit
 
         <div className="form-actions">
           <button id="submit-btn" className="btn-primary" type="submit" disabled={isSubmitting}>
-            {isSubmitting ? 'Saving...' : isEditing ? 'Update Recruiter' : 'Save to Sheet'}
+            {isSubmitting ? 'Saving...' : 'Save to Sheet'}
           </button>
-          {isEditing && (
-            <button
-              id="cancel-edit-btn"
-              className="btn-secondary"
-              type="button"
-              onClick={handleCancel}
-              disabled={isSubmitting}
-            >
-              Cancel
-            </button>
-          )}
         </div>
       </form>
 

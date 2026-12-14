@@ -163,8 +163,15 @@ h2 {
   gap: 10px;
 }
 
+.field-row-even {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
 @media (max-width: 480px) {
-  .field-row {
+  .field-row,
+  .field-row-even {
     grid-template-columns: 1fr;
   }
 }
@@ -575,6 +582,13 @@ tbody tr:hover td:first-child {
   color: #9d174d;
 }
 
+.company-stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
 .company-tag {
   display: inline-block;
   padding: 4px 10px;
@@ -585,6 +599,29 @@ tbody tr:hover td:first-child {
   font-size: 0.82rem;
   font-weight: 600;
   white-space: nowrap;
+}
+
+.location-tag {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #0f766e;
+  white-space: nowrap;
+}
+
+.marketing-pill {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f3e8ff;
+  color: #6b21a8;
+  font-size: 0.79rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.muted-dash {
+  color: var(--muted);
 }
 
 .sort-btn {
