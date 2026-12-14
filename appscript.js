@@ -478,9 +478,21 @@ function doGet(e) {
   }
 }
 
+function getSafeRequestId(normalizedData) {
+  const raw = String(normalizedData.requestid || '').trim();
+  return /^[A-Za-z0-9_-]{8,80}$/.test(raw) ? raw : '';
+}
+
+function getScriptCacheSafe() {
+  if (typeof CacheService !== 'undefined' && CacheService && typeof CacheService.getScriptCache === 'function') {
+    return CacheService.getScriptCache();
+  }
+  return null;
+}
+
 function doPost(e) {
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(10000)) {
+  if (!lock.tryLock(25000)) {
     return jsonResponse({ result: 'error', error: 'Server is busy. Please try again.' });
   }
 
@@ -495,6 +507,15 @@ function doPost(e) {
       throw new ValidationError('Modifications to existing records are disabled.');
     }
 
+    const requestId = getSafeRequestId(normalizedData);
+    const cache = requestId ? getScriptCacheSafe() : null;
+    if (cache) {
+      const cachedRow = cache.get('req_' + requestId);
+      if (cachedRow) {
+        return jsonResponse({ result: 'success', row: Number(cachedRow), deduplicated: true });
+      }
+    }
+
     const validated = validateAndNormalizePayload(rawData, normalizedData);
     const sheet = getTargetSheet();
     const headers = ensureRequiredHeaders(sheet);
@@ -506,6 +527,15 @@ function doPost(e) {
     const nextRow = sheet.getLastRow() + 1;
     const newRow = buildRowCells(headers, rawData, normalizedData, validated);
     sheet.getRange(nextRow, 1, 1, newRow.length).setValues([newRow]);
+
+    // Flush immediately before releasing lock so next concurrent request sees the new row
+    if (typeof SpreadsheetApp.flush === 'function') {
+      SpreadsheetApp.flush();
+    }
+
+    if (cache) {
+      cache.put('req_' + requestId, String(nextRow), 21600);
+    }
 
     return jsonResponse({ result: 'success', row: nextRow });
   } catch (error) {

@@ -50,8 +50,19 @@ function createAppsScriptHarness(options = {}) {
     getId: () => 'mock-sheet-id'
   };
 
+  const cacheStore = Object.create(null);
+  let flushedCount = 0;
+
   const sandbox = {
     console: { error: () => {}, log: () => {} },
+    CacheService: {
+      getScriptCache: () => ({
+        get: (k) => (Object.prototype.hasOwnProperty.call(cacheStore, k) ? cacheStore[k] : null),
+        put: (k, v) => {
+          cacheStore[k] = String(v);
+        }
+      })
+    },
     PropertiesService: {
       getScriptProperties: () => ({
         getProperty: (k) => (Object.prototype.hasOwnProperty.call(props, k) ? props[k] : null),
@@ -71,7 +82,10 @@ function createAppsScriptHarness(options = {}) {
     },
     SpreadsheetApp: {
       openById: () => mockDoc,
-      getActiveSpreadsheet: () => mockDoc
+      getActiveSpreadsheet: () => mockDoc,
+      flush: () => {
+        flushedCount += 1;
+      }
     },
     ContentService: {
       MimeType: { JSON: 'application/json' },
@@ -85,7 +99,8 @@ function createAppsScriptHarness(options = {}) {
   return {
     sandbox,
     rows,
-    wasLockReleased: () => lockReleased
+    wasLockReleased: () => lockReleased,
+    getFlushedCount: () => flushedCount
   };
 }
 
@@ -1052,6 +1067,107 @@ test('Vercel serverless API functions and vercel.json work securely', async () =
     if (prevUrl === undefined) delete process.env.APPS_SCRIPT_URL;
     else process.env.APPS_SCRIPT_URL = prevUrl;
   }
+});
+
+test('Concurrency & Idempotency: flushes writes, prevents duplicates, serializes queue, and auto-retries without manual retry', async () => {
+  // 1. appscript.js idempotency (_requestId) + flush + duplicate protection across 4 concurrent submissions
+  const { sandbox, rows, getFlushedCount } = createAppsScriptHarness();
+  const baseParams = (idx, email, reqId) => ({
+    parameter: {
+      'Recruiter Email': email,
+      Name: `Recruiter ${idx}`,
+      Role: 'Technical Recruiter',
+      Company: `Company ${idx}`,
+      Location: 'Bengaluru',
+      'Marketing Person': `Marketer ${idx}`,
+      _requestId: reqId
+    }
+  });
+
+  const r1 = JSON.parse(sandbox.doPost(baseParams(1, 'one@co.com', 'req-id-0001')));
+  const r2 = JSON.parse(sandbox.doPost(baseParams(2, 'two@co.com', 'req-id-0002')));
+  const r3 = JSON.parse(sandbox.doPost(baseParams(3, 'three@co.com', 'req-id-0003')));
+  const r4 = JSON.parse(sandbox.doPost(baseParams(4, 'four@co.com', 'req-id-0004')));
+  assert.deepEqual([r1.row, r2.row, r3.row, r4.row], [2, 3, 4, 5]);
+  assert.equal(getFlushedCount(), 4);
+  assert.equal(rows.length, 5);
+
+  // Automatic retry with same _requestId returns original row cleanly (no duplicate row, no false error)
+  const retrySameId = JSON.parse(sandbox.doPost(baseParams(1, 'one@co.com', 'req-id-0001')));
+  assert.equal(retrySameId.result, 'success');
+  assert.equal(retrySameId.row, 2);
+  assert.equal(retrySameId.deduplicated, true);
+  assert.equal(rows.length, 5);
+
+  // Different marketing person submitting same email with a different _requestId is blocked
+  const dupDifferentId = JSON.parse(sandbox.doPost(baseParams(5, 'ONE@co.com', 'req-id-0005')));
+  assert.equal(dupDifferentId.result, 'error');
+  assert.match(dupDifferentId.error, /already exists/i);
+  assert.equal(rows.length, 5);
+
+  // 2. lib/proxy.js serializes concurrent writes and auto-retries transient busy errors with same _requestId
+  const { handleSubmitRequest } = require('../lib/proxy');
+  const seenRequestIds = [];
+  let transientAttempts = 0;
+  let activeInFlight = 0;
+  let maxConcurrent = 0;
+
+  const makeMockReqRes = (email) => {
+    let statusCode = 0;
+    let bodyText = '';
+    const req = {
+      method: 'POST',
+      url: '/api/submit',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: {
+        'Recruiter Email': email,
+        Name: 'Concurrent User',
+        Role: 'HR',
+        Company: 'ConcurrentCo',
+        Location: 'Delhi',
+        'Marketing Person': 'Amit'
+      }
+    };
+    const res = {
+      setHeader: () => {},
+      set statusCode(code) { statusCode = code; },
+      get statusCode() { return statusCode; },
+      end: (txt) => { bodyText = txt; }
+    };
+    return { req, res, getOut: () => ({ statusCode, body: JSON.parse(bodyText) }) };
+  };
+
+  const jobs = ['u1@co.com', 'u2@co.com', 'u3@co.com', 'u4@co.com'].map((email, idx) => {
+    const io = makeMockReqRes(email);
+    const promise = handleSubmitRequest(io.req, io.res, {
+      appsScriptUrl: 'https://script.google.com/macros/s/AKfycbxMockSecretDeploymentId1234567890/exec',
+      retryDelayMs: 0,
+      fetchImpl: async (_url, init) => {
+        activeInFlight += 1;
+        maxConcurrent = Math.max(maxConcurrent, activeInFlight);
+        await new Promise((r) => setTimeout(r, 5));
+        activeInFlight -= 1;
+
+        const params = new URLSearchParams(init.body.toString());
+        seenRequestIds.push(params.get('_requestId'));
+
+        if (idx === 1 && transientAttempts === 0) {
+          transientAttempts += 1;
+          return { text: async () => JSON.stringify({ result: 'error', error: 'Server is busy. Please try again.' }) };
+        }
+        return { text: async () => JSON.stringify({ result: 'success', row: idx + 2 }) };
+      }
+    }).then(() => io.getOut());
+    return promise;
+  });
+
+  const results = await Promise.all(jobs);
+  assert.equal(maxConcurrent, 1, 'Writes must serialize strictly one at a time');
+  assert.equal(transientAttempts, 1);
+  assert.equal(results.every((r) => r.statusCode === 200 && r.body.result === 'success'), true);
+  // Request 2 retried automatically using the exact same _requestId
+  assert.equal(seenRequestIds.length, 5);
+  assert.equal(seenRequestIds[1], seenRequestIds[2]);
 });
 
 test('vite.config.js: localApiPlugin handles /api routes without external proxy ECONNREFUSED', async () => {
