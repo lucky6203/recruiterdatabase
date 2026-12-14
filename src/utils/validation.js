@@ -33,11 +33,11 @@ export function validateRecruiterInput(values) {
   if (!company || company.length > MAX_FIELD_LENGTH) {
     return 'Please enter a valid company name (max 120 characters).';
   }
-  if (location.length > MAX_FIELD_LENGTH) {
-    return 'Location must be 120 characters or fewer.';
+  if (!location || location.length > MAX_FIELD_LENGTH) {
+    return 'Please enter a valid location (max 120 characters).';
   }
-  if (marketingPerson.length > MAX_FIELD_LENGTH) {
-    return 'Marketing person name must be 120 characters or fewer.';
+  if (!marketingPerson || marketingPerson.length > MAX_FIELD_LENGTH) {
+    return 'Please enter a valid marketing person name (max 120 characters).';
   }
   if (!RECRUITER_STATUSES.includes(status)) {
     return 'Please select a valid outreach status.';

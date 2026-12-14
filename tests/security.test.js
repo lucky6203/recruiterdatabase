@@ -133,7 +133,9 @@ test('appscript.js: valid FormData submission creates headers and appends saniti
         'Recruiter Email': '  hr@acme.com ',
         Name: 'Priya Sharma',
         Role: 'Technical Recruiter',
-        Company: 'Acme Corp'
+        Company: 'Acme Corp',
+        Location: 'Bengaluru',
+        'Marketing Person': 'Amit Verma'
       }
     })
   );
@@ -157,8 +159,8 @@ test('appscript.js: valid FormData submission creates headers and appends saniti
   assert.equal(rows[1][2], 'Priya Sharma');
   assert.equal(rows[1][3], 'Technical Recruiter');
   assert.equal(rows[1][4], 'Acme Corp');
-  assert.equal(rows[1][5], '');
-  assert.equal(rows[1][6], '');
+  assert.equal(rows[1][5], 'Bengaluru');
+  assert.equal(rows[1][6], 'Amit Verma');
   assert.equal(rows[1][7], 'New');
 });
 
@@ -168,7 +170,9 @@ test('appscript.js: valid JSON submission works', () => {
     'Recruiter Email': 'talent@example.org',
     Name: 'Rahul Verma',
     Role: 'Hiring Manager',
-    Company: 'Example Ltd'
+    Company: 'Example Ltd',
+    Location: 'Remote',
+    'Marketing Person': 'Neha Kapoor'
   });
 
   const res = JSON.parse(
@@ -194,7 +198,9 @@ test('Security (CWE-1236): neutralizes Google Sheets formula injection payloads'
         'Recruiter Email': 'sec@example.com',
         Name: '=HYPERLINK("https://evil.example","Click")',
         Role: '+cmd|"/C calc"!A0',
-        Company: '  -1+1@SUM(1,1)'
+        Company: '  -1+1@SUM(1,1)',
+        Location: '=Mumbai',
+        'Marketing Person': '+Rohan'
       }
     })
   );
@@ -203,6 +209,8 @@ test('Security (CWE-1236): neutralizes Google Sheets formula injection payloads'
   assert.equal(rows[1][2], '\'=HYPERLINK("https://evil.example","Click")');
   assert.equal(rows[1][3], '\'+cmd|"/C calc"!A0');
   assert.equal(rows[1][4], '\'-1+1@SUM(1,1)');
+  assert.equal(rows[1][5], '\'=Mumbai');
+  assert.equal(rows[1][6], '\'+Rohan');
 
   const formulaEmail = JSON.parse(
     sandbox.doPost({
@@ -210,7 +218,9 @@ test('Security (CWE-1236): neutralizes Google Sheets formula injection payloads'
         'Recruiter Email': '=evil@example.com',
         Name: 'Test',
         Role: 'HR',
-        Company: 'Co'
+        Company: 'Co',
+        Location: 'Pune',
+        'Marketing Person': 'Amit'
       }
     })
   );
@@ -234,7 +244,9 @@ test('Security: strips control characters and enforces max length', () => {
         'Recruiter Email': 'hr@company.com',
         Name: 'Jane\x00\r\nDoe',
         Role: 'Recruiter',
-        Company: longCompany
+        Company: longCompany,
+        Location: 'Delhi',
+        'Marketing Person': 'Amit'
       }
     })
   );
@@ -253,7 +265,9 @@ test('Security: rejects invalid email, missing required fields, and malformed JS
         'Recruiter Email': 'not-an-email',
         Name: 'Test',
         Role: 'HR',
-        Company: 'Co'
+        Company: 'Co',
+        Location: 'Pune',
+        'Marketing Person': 'Amit'
       }
     })
   );
@@ -265,11 +279,41 @@ test('Security: rejects invalid email, missing required fields, and malformed JS
         'Recruiter Email': 'a@b.com',
         Name: 'Test',
         Role: '   ',
-        Company: 'Co'
+        Company: 'Co',
+        Location: 'Pune',
+        'Marketing Person': 'Amit'
       }
     })
   );
   assert.equal(missingRole.result, 'error');
+
+  const missingLocation = JSON.parse(
+    sandbox.doPost({
+      parameter: {
+        'Recruiter Email': 'a@b.com',
+        Name: 'Test',
+        Role: 'HR',
+        Company: 'Co',
+        Location: '  ',
+        'Marketing Person': 'Amit'
+      }
+    })
+  );
+  assert.equal(missingLocation.result, 'error');
+
+  const missingMarketing = JSON.parse(
+    sandbox.doPost({
+      parameter: {
+        'Recruiter Email': 'a@b.com',
+        Name: 'Test',
+        Role: 'HR',
+        Company: 'Co',
+        Location: 'Pune',
+        'Marketing Person': ''
+      }
+    })
+  );
+  assert.equal(missingMarketing.result, 'error');
 
   const badJson = JSON.parse(
     sandbox.doPost({
@@ -322,7 +366,7 @@ test('Security: blocks honeypot bot submissions', () => {
 test('Security: prevents prototype pollution keys', () => {
   const { sandbox, rows } = createAppsScriptHarness();
   const payload =
-    '{"__proto__":{"polluted":true},"constructor":"bad","Recruiter Email":"hr@safe.com","Name":"Safe","Role":"HR","Company":"SafeCo"}';
+    '{"__proto__":{"polluted":true},"constructor":"bad","Recruiter Email":"hr@safe.com","Name":"Safe","Role":"HR","Company":"SafeCo","Location":"Pune","Marketing Person":"Amit"}';
 
   const res = JSON.parse(
     sandbox.doPost({
@@ -347,7 +391,9 @@ test('Security: handles lock timeout safely without writing', () => {
         'Recruiter Email': 'hr@safe.com',
         Name: 'Safe',
         Role: 'HR',
-        Company: 'SafeCo'
+        Company: 'SafeCo',
+        Location: 'Pune',
+        'Marketing Person': 'Amit'
       }
     })
   );
@@ -365,7 +411,9 @@ test('Security: sanitizes unexpected internal errors (no internal detail leak)',
         'Recruiter Email': 'hr@safe.com',
         Name: 'Safe',
         Role: 'HR',
-        Company: 'SafeCo'
+        Company: 'SafeCo',
+        Location: 'Pune',
+        'Marketing Person': 'Amit'
       }
     })
   );
@@ -386,6 +434,8 @@ test('Security: enforces optional API_SECRET when configured', () => {
         Name: 'Safe',
         Role: 'HR',
         Company: 'SafeCo',
+        Location: 'Pune',
+        'Marketing Person': 'Amit',
         _token: 'wrong'
       }
     })
@@ -401,6 +451,8 @@ test('Security: enforces optional API_SECRET when configured', () => {
         Name: 'Safe',
         Role: 'HR',
         Company: 'SafeCo',
+        Location: 'Pune',
+        'Marketing Person': 'Amit',
         _token: 'super-secret-token'
       }
     })
@@ -486,6 +538,8 @@ test('server.js: hides APPS_SCRIPT_URL, sets security headers, forwards with API
       Name: 'Ananya',
       Role: 'Recruiter',
       Company: 'TechCo',
+      Location: 'Mumbai',
+      'Marketing Person': 'Amit',
       _honeypot: ''
     }).toString()
   });
@@ -568,7 +622,9 @@ test('server.js: upstream HTML login page never leaks APPS_SCRIPT_URL in error r
       'Recruiter Email': 'hr@company.com',
       Name: 'Ananya',
       Role: 'Recruiter',
-      Company: 'TechCo'
+      Company: 'TechCo',
+      Location: 'Mumbai',
+      'Marketing Person': 'Amit'
     }).toString()
   });
   assert.equal(res.status, 502);
@@ -655,8 +711,10 @@ test('React source files expose zero Apps Script URLs and zero unsafe XSS sinks'
   }
 
   const formSource = fs.readFileSync(path.join(ROOT, 'src', 'components', 'RecruiterForm.jsx'), 'utf8');
-  assert.match(formSource, /id="recruiter-location"/);
-  assert.match(formSource, /id="recruiter-marketing-person"/);
+  assert.match(formSource, /id="recruiter-location"[\s\S]*?required/);
+  assert.match(formSource, /id="recruiter-marketing-person"[\s\S]*?required/);
+  assert.equal(/Location \(Optional\)/.test(formSource), false);
+  assert.equal(/Marketing Person \(Optional\)/.test(formSource), false);
 
   const tableSource = fs.readFileSync(path.join(ROOT, 'src', 'components', 'SheetDataTable.jsx'), 'utf8');
   assert.match(tableSource, /View Recruiter/);
@@ -686,7 +744,9 @@ test('appscript.js: duplicate check, status/URL validation, sheet upgrade, and r
         'Recruiter Email': 'EXISTING@co.com',
         Name: 'Dup',
         Role: 'HR',
-        Company: 'Co1'
+        Company: 'Co1',
+        Location: 'Pune',
+        'Marketing Person': 'Amit'
       }
     })
   );
@@ -702,11 +762,14 @@ test('appscript.js: duplicate check, status/URL validation, sheet upgrade, and r
         Name: 'New User',
         Role: 'Recruiter',
         Company: 'Co2',
+        Location: 'Pune',
+        'Marketing Person': 'Amit',
         'LinkedIn URL': 'javascript:alert(1)'
       }
     })
   );
   assert.equal(badUrlRes.result, 'error');
+  assert.match(badUrlRes.error, /http:\/\//i);
 
   // Create succeeds and auto-upgrades 5-column sheet to 10 columns
   const createRes = JSON.parse(
@@ -810,6 +873,34 @@ test('filterRecruiters, sortRecruiters, and computeDirectoryStats work securely'
       name: 'Alice',
       role: 'HR',
       company: 'Acme',
+      location: '',
+      marketingPerson: 'Amit',
+      status: 'New'
+    }),
+    /location/i
+  );
+
+  assert.match(
+    validateRecruiterInput({
+      email: 'a@acme.com',
+      name: 'Alice',
+      role: 'HR',
+      company: 'Acme',
+      location: 'Pune',
+      marketingPerson: '',
+      status: 'New'
+    }),
+    /marketing person/i
+  );
+
+  assert.match(
+    validateRecruiterInput({
+      email: 'a@acme.com',
+      name: 'Alice',
+      role: 'HR',
+      company: 'Acme',
+      location: 'Pune',
+      marketingPerson: 'Amit',
       status: 'New',
       linkedinUrl: 'javascript:alert(1)'
     }),
@@ -919,6 +1010,8 @@ test('Vercel serverless API functions and vercel.json work securely', async () =
         Name: 'Aarav',
         Role: 'Recruiter',
         Company: 'VercelDemo',
+        Location: 'Bengaluru',
+        'Marketing Person': 'Amit',
         Status: 'New',
         _honeypot: ''
       }

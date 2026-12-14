@@ -25,7 +25,7 @@ const INITIAL_VALUES = {
 };
 
 /**
- * Left-aligned recruiter entry form backed by the secure proxy API.
+ * Left-aligned compact recruiter entry form backed by the secure proxy API.
  */
 export default function RecruiterForm({ onSubmitted }) {
   const [values, setValues] = useState(INITIAL_VALUES);
@@ -112,45 +112,45 @@ export default function RecruiterForm({ onSubmitted }) {
       <div className="card-header">
         <span className="eyebrow">New Entry</span>
         <h1 id="form-heading">Recruiter Details</h1>
-        <p className="subtitle">
-          Fill in the recruiter information below to store it directly in Google Sheets.
-        </p>
+        <p className="subtitle">Fill recruiter details to save directly to Google Sheets.</p>
       </div>
 
       <form id="recruiter-form" method="POST" action={API_SUBMIT_ENDPOINT} onSubmit={handleSubmit}>
-        <div className="field">
-          <label htmlFor="recruiter-email">Recruiter Email</label>
-          <input
-            id="recruiter-email"
-            name="Recruiter Email"
-            type="email"
-            maxLength={MAX_EMAIL_LENGTH}
-            autoComplete="email"
-            placeholder="recruiter@company.com"
-            value={values.email}
-            onChange={handleChange('email')}
-            required
-          />
-        </div>
+        <div className="field-row-even">
+          <div className="field">
+            <label htmlFor="recruiter-email">Recruiter Email *</label>
+            <input
+              id="recruiter-email"
+              name="Recruiter Email"
+              type="email"
+              maxLength={MAX_EMAIL_LENGTH}
+              autoComplete="email"
+              placeholder="recruiter@company.com"
+              value={values.email}
+              onChange={handleChange('email')}
+              required
+            />
+          </div>
 
-        <div className="field">
-          <label htmlFor="recruiter-name">Full Name</label>
-          <input
-            id="recruiter-name"
-            name="Name"
-            type="text"
-            maxLength={MAX_FIELD_LENGTH}
-            autoComplete="name"
-            placeholder="e.g. Sarah Johnson"
-            value={values.name}
-            onChange={handleChange('name')}
-            required
-          />
+          <div className="field">
+            <label htmlFor="recruiter-name">Full Name *</label>
+            <input
+              id="recruiter-name"
+              name="Name"
+              type="text"
+              maxLength={MAX_FIELD_LENGTH}
+              autoComplete="name"
+              placeholder="e.g. Sarah Johnson"
+              value={values.name}
+              onChange={handleChange('name')}
+              required
+            />
+          </div>
         </div>
 
         <div className="field-row">
           <div className="field">
-            <label htmlFor="recruiter-role">Role</label>
+            <label htmlFor="recruiter-role">Role *</label>
             <input
               id="recruiter-role"
               name="Role"
@@ -181,24 +181,24 @@ export default function RecruiterForm({ onSubmitted }) {
           </div>
         </div>
 
-        <div className="field">
-          <label htmlFor="recruiter-company">Company</label>
-          <input
-            id="recruiter-company"
-            name="Company"
-            type="text"
-            maxLength={MAX_FIELD_LENGTH}
-            autoComplete="organization"
-            placeholder="e.g. Acme Corporation"
-            value={values.company}
-            onChange={handleChange('company')}
-            required
-          />
-        </div>
-
         <div className="field-row-even">
           <div className="field">
-            <label htmlFor="recruiter-location">Location (Optional)</label>
+            <label htmlFor="recruiter-company">Company *</label>
+            <input
+              id="recruiter-company"
+              name="Company"
+              type="text"
+              maxLength={MAX_FIELD_LENGTH}
+              autoComplete="organization"
+              placeholder="e.g. Acme Corp"
+              value={values.company}
+              onChange={handleChange('company')}
+              required
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="recruiter-location">Location *</label>
             <input
               id="recruiter-location"
               name="Location"
@@ -207,11 +207,14 @@ export default function RecruiterForm({ onSubmitted }) {
               placeholder="e.g. Bengaluru, Remote"
               value={values.location}
               onChange={handleChange('location')}
+              required
             />
           </div>
+        </div>
 
+        <div className="field-row-even">
           <div className="field">
-            <label htmlFor="recruiter-marketing-person">Marketing Person (Optional)</label>
+            <label htmlFor="recruiter-marketing-person">Marketing Person *</label>
             <input
               id="recruiter-marketing-person"
               name="Marketing Person"
@@ -220,29 +223,30 @@ export default function RecruiterForm({ onSubmitted }) {
               placeholder="e.g. Amit Verma"
               value={values.marketingPerson}
               onChange={handleChange('marketingPerson')}
+              required
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="recruiter-linkedin">LinkedIn URL</label>
+            <input
+              id="recruiter-linkedin"
+              name="LinkedIn URL"
+              type="url"
+              maxLength={MAX_URL_LENGTH}
+              placeholder="https://linkedin.com/in/..."
+              value={values.linkedinUrl}
+              onChange={handleChange('linkedinUrl')}
             />
           </div>
         </div>
 
         <div className="field">
-          <label htmlFor="recruiter-linkedin">LinkedIn URL (Optional)</label>
+          <label htmlFor="recruiter-notes">Notes</label>
           <input
-            id="recruiter-linkedin"
-            name="LinkedIn URL"
-            type="url"
-            maxLength={MAX_URL_LENGTH}
-            placeholder="https://www.linkedin.com/in/username"
-            value={values.linkedinUrl}
-            onChange={handleChange('linkedinUrl')}
-          />
-        </div>
-
-        <div className="field">
-          <label htmlFor="recruiter-notes">Notes (Optional)</label>
-          <textarea
             id="recruiter-notes"
             name="Notes"
-            rows={2}
+            type="text"
             maxLength={MAX_NOTES_LENGTH}
             placeholder="Follow-up notes, referral details, or interview stage..."
             value={values.notes}

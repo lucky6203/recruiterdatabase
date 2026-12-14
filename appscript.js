@@ -208,16 +208,15 @@ function validateAndNormalizePayload(data, normalizedData) {
   const name = sanitizeText(resolveRawValue('Name', data, normalizedData), MAX_FIELD_LENGTH);
   const role = sanitizeText(resolveRawValue('Role', data, normalizedData), MAX_FIELD_LENGTH);
   const company = sanitizeText(resolveRawValue('Company', data, normalizedData), MAX_FIELD_LENGTH);
-
-  if (!name || !role || !company) {
-    throw new ValidationError('Name, Role, and Company are required.');
-  }
-
   const location = sanitizeText(resolveRawValue('Location', data, normalizedData), MAX_FIELD_LENGTH);
   const marketingPerson = sanitizeText(
     resolveRawValue('Marketing Person', data, normalizedData),
     MAX_FIELD_LENGTH
   );
+
+  if (!name || !role || !company || !location || !marketingPerson) {
+    throw new ValidationError('Name, Role, Company, Location, and Marketing Person are required.');
+  }
 
   const rawStatus = sanitizeText(resolveRawValue('Status', data, normalizedData), 30);
   const status = rawStatus ? (ALLOWED_STATUSES[rawStatus] ? rawStatus : '') : 'New';
