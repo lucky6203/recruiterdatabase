@@ -1215,6 +1215,77 @@ test('vite.config.js: localApiPlugin handles /api routes without external proxy 
   assert.equal(notFoundRes.status, 404);
 });
 
+test('appscript.js & lib/proxy.js: parse urlencoded fallback, accept camelCase aliases, and name exact missing fields', async () => {
+  const { sandbox, rows } = createAppsScriptHarness();
+  const encodedBody = new URLSearchParams({
+    'Recruiter Email': 'fallback@co.com',
+    Name: 'Kiran',
+    Role: 'Recruiter',
+    Company: 'CoZ',
+    Location: 'Hyderabad',
+    'Marketing Person': 'Amit'
+  }).toString();
+
+  const fallbackRes = JSON.parse(
+    sandbox.doPost({
+      parameter: {},
+      postData: {
+        type: 'application/x-www-form-urlencoded;charset=UTF-8',
+        length: encodedBody.length,
+        contents: encodedBody
+      }
+    })
+  );
+  assert.equal(fallbackRes.result, 'success');
+  assert.equal(rows[1][5], 'Hyderabad');
+  assert.equal(rows[1][6], 'Amit');
+
+  const missingRes = JSON.parse(
+    sandbox.doPost({
+      parameter: {
+        'Recruiter Email': 'miss@co.com',
+        Name: 'Kiran',
+        Role: 'Recruiter',
+        Company: 'CoZ'
+      }
+    })
+  );
+  assert.equal(missingRes.result, 'error');
+  assert.equal(missingRes.error, 'Missing required field(s): Location, Marketing Person.');
+
+  // Proxy accepts camelCase aliases and names exact missing fields
+  const { handleSubmitRequest } = require('../lib/proxy');
+  let status = 0;
+  let out = '';
+  await handleSubmitRequest(
+    {
+      method: 'POST',
+      url: '/api/submit',
+      headers: { 'content-type': 'application/json' },
+      body: {
+        recruiterEmail: 'camel@co.com',
+        name: 'Ria',
+        role: 'HR',
+        company: 'CoX',
+        location: 'Noida',
+        marketingPerson: 'Amit'
+      }
+    },
+    {
+      setHeader: () => {},
+      set statusCode(c) { status = c; },
+      get statusCode() { return status; },
+      end: (t) => { out = t; }
+    },
+    {
+      appsScriptUrl: 'https://script.google.com/macros/s/AKfycbxMockSecretDeploymentId1234567890/exec',
+      fetchImpl: async () => ({ text: async () => JSON.stringify({ result: 'success', row: 2 }) })
+    }
+  );
+  assert.equal(status, 200);
+  assert.deepEqual(JSON.parse(out), { result: 'success', row: 2 });
+});
+
 test('.gitignore excludes .env secrets from version control', () => {
   const gitignore = fs.readFileSync(GITIGNORE_PATH, 'utf8');
   assert.match(gitignore, /^\.env$/m);

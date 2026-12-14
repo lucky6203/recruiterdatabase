@@ -175,6 +175,29 @@ function parseIncomingData(e) {
     return parsed;
   }
 
+  if (
+    e.postData &&
+    e.postData.contents &&
+    e.postData.type &&
+    e.postData.type.indexOf('application/x-www-form-urlencoded') !== -1 &&
+    (!e.parameter || Object.keys(e.parameter).length === 0)
+  ) {
+    const out = Object.create(null);
+    const pairs = String(e.postData.contents).split('&');
+    for (let i = 0; i < pairs.length; i++) {
+      if (!pairs[i]) continue;
+      const eqIdx = pairs[i].indexOf('=');
+      const rawK = eqIdx === -1 ? pairs[i] : pairs[i].slice(0, eqIdx);
+      const rawV = eqIdx === -1 ? '' : pairs[i].slice(eqIdx + 1);
+      const k = decodeURIComponent(rawK.replace(/\+/g, ' '));
+      const v = decodeURIComponent(rawV.replace(/\+/g, ' '));
+      if (!FORBIDDEN_KEYS[k]) {
+        out[k] = v;
+      }
+    }
+    return out;
+  }
+
   return e.parameter || {};
 }
 
@@ -214,8 +237,14 @@ function validateAndNormalizePayload(data, normalizedData) {
     MAX_FIELD_LENGTH
   );
 
-  if (!name || !role || !company || !location || !marketingPerson) {
-    throw new ValidationError('Name, Role, Company, Location, and Marketing Person are required.');
+  const missing = [];
+  if (!name) missing.push('Name');
+  if (!role) missing.push('Role');
+  if (!company) missing.push('Company');
+  if (!location) missing.push('Location');
+  if (!marketingPerson) missing.push('Marketing Person');
+  if (missing.length > 0) {
+    throw new ValidationError('Missing required field(s): ' + missing.join(', ') + '.');
   }
 
   const rawStatus = sanitizeText(resolveRawValue('Status', data, normalizedData), 30);
